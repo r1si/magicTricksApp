@@ -5,11 +5,30 @@ import * as THREE from "three";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { TOP_Y, TABLE_Y } from "./decks/cardModel";
 import { initialCardControl } from "./decks/types";
-import { ScatolinaMesh } from "./ScatolinaMesh";
+import {
+  ScatolinaMesh,
+  HALF_X as BOX_HALF_X,
+  HALF_Z as BOX_HALF_Z,
+  BOX_W,
+  BOX_D,
+  CASE_TOP_Y,
+} from "./ScatolinaMesh";
 
-// Catcher invisibile largo: cattura lo swipe da qualunque punto. Sta sopra tutto.
+// Catcher invisibile largo: intercetta il puntatore ovunque (scherma il mazzo
+// sotto), ma lo SWIPE parte solo se il tocco cade sull'impronta della scatola
+// (proiezione sul piano del pannello, vedi handlePointerDown).
 const CATCH_Y = TOP_Y + 0.06;
 const CATCH_SIZE = 4;
+
+// Piano del pannello superiore: qui si proietta il tocco per decidere se è
+// sopra la scatola e in quale quadrante (stessa convenzione uv della carta:
+// u 0→1 = sinistra→destra, v 0→1 = alto→basso schermo).
+const PANEL_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), -CASE_TOP_Y);
+
+// Debug (?debug=quadrants): overlay colorato dei quadranti sul pannello.
+const SHOW_QUADRANTS =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("debug") === "quadrants";
 
 // Bersaglio fuori campo: la scatola scivola verso l'osservatore (giù sullo
 // schermo) e sparisce, lasciando il mazzo.
@@ -47,9 +66,24 @@ function stepSpring(
   position.z += velocity.z * dt;
 }
 
+export type BoxGrabInfo = {
+  /** Posizione schermo (px) dove parte lo swipe — quadrante "schermo". */
+  clientX: number;
+  clientY: number;
+  /**
+   * Punto di presa sull'impronta della scatola, uv 0..1 nella stessa
+   * convenzione della carta (u: sx→dx, v: alto→basso) — quadrante "carta".
+   */
+  u: number;
+  v: number;
+};
+
 type ScatolinaProps = {
-  /** Inizio del gesto sulla scatola: il gioco fissa l'istante (valore). */
-  onGrab: () => void;
+  /**
+   * Inizio del gesto sulla scatola (solo se il tocco cade sulla scatola): il
+   * gioco registra istante (valore) e punto di presa (seme), validi al rilascio.
+   */
+  onGrab: (info: BoxGrabInfo) => void;
   /** Swipe completato: la scatola scivola fuori campo (valore confermato). */
   onReleased: () => void;
   /** Scatola uscita dallo schermo: si passa alla fase di gioco. */
@@ -137,8 +171,19 @@ export function Scatolina({ onGrab, onReleased, onExited }: ScatolinaProps) {
   });
 
   const handlePointerDown = (e: ThreeEvent<PointerEvent>) => {
+    // stopPropagation SEMPRE: anche un tocco fuori dalla scatola non deve
+    // raggiungere il mazzo sotto (il catcher continua a schermarlo).
     e.stopPropagation();
     if (motion.current.released) return;
+
+    // Lo swipe parte solo SOPRA la scatola: proietta il tocco sul piano del
+    // pannello e verifica che cada nell'impronta (che segue la scatola).
+    if (!e.ray.intersectPlane(PANEL_PLANE, _hit)) return;
+    const g = grp.current;
+    const lx = _hit.x - (g?.position.x ?? 0);
+    const lz = _hit.z - (g?.position.z ?? 0);
+    if (Math.abs(lx) > BOX_HALF_X || Math.abs(lz) > BOX_HALF_Z) return;
+
     const ge = gesture.current;
     ge.pointerId = e.pointerId;
     ge.startX = e.nativeEvent.clientX;
@@ -147,7 +192,14 @@ export function Scatolina({ onGrab, onReleased, onExited }: ScatolinaProps) {
     control.current.ndcX = e.pointer.x;
     control.current.ndcY = e.pointer.y;
     (e.target as Element | undefined)?.setPointerCapture?.(e.pointerId);
-    onGrab(); // istante scelto: i secondi del valore si fissano qui
+    // Istante e punto di presa scelti: valore (secondi) e seme (quadrante) si
+    // registrano qui — all'INIZIO dello swipe — e valgono al rilascio.
+    onGrab({
+      clientX: e.nativeEvent.clientX,
+      clientY: e.nativeEvent.clientY,
+      u: (lx + BOX_HALF_X) / BOX_W,
+      v: (lz + BOX_HALF_Z) / BOX_D,
+    });
   };
 
   const handlePointerMove = (e: ThreeEvent<PointerEvent>) => {
@@ -200,6 +252,35 @@ export function Scatolina({ onGrab, onReleased, onExited }: ScatolinaProps) {
 
       {/* Astuccio aperto (geometria condivisa con la vista di debug). */}
       <ScatolinaMesh />
+
+      {/* Debug (?debug=quadrants): i 4 quadranti del seme sul pannello.
+          alto-sx ♥ rosso · alto-dx ♦ arancio · basso-sx ♣ verde · basso-dx ♠ blu */}
+      {SHOW_QUADRANTS && (
+        <group position={[0, CASE_TOP_Y + 0.005, 0]}>
+          {(
+            [
+              [-1, -1, "#e0245e"], // ♥ alto-sx (z<0 = alto schermo)
+              [1, -1, "#ff8c1a"], // ♦ alto-dx
+              [-1, 1, "#2ecc71"], // ♣ basso-sx
+              [1, 1, "#3b82f6"], // ♠ basso-dx
+            ] as const
+          ).map(([sx, sz, color]) => (
+            <mesh
+              key={`${sx}${sz}`}
+              position={[(sx * BOX_HALF_X) / 2, 0, (sz * BOX_HALF_Z) / 2]}
+              rotation={[-Math.PI / 2, 0, 0]}
+            >
+              <planeGeometry args={[BOX_HALF_X, BOX_HALF_Z]} />
+              <meshBasicMaterial
+                color={color}
+                transparent
+                opacity={0.4}
+                depthWrite={false}
+              />
+            </mesh>
+          ))}
+        </group>
+      )}
     </group>
   );
 }

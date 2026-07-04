@@ -11,7 +11,7 @@ import {
 } from "@react-three/drei";
 import { Deck } from "./Deck";
 import { CameraIntro } from "./CameraIntro";
-import { Scatolina } from "./Scatolina";
+import { Scatolina, type BoxGrabInfo } from "./Scatolina";
 import { ScatolinaMesh } from "./ScatolinaMesh";
 import type { Card } from "@/lib/cards";
 import type { CardControl, CardXform, DealtCard } from "./decks/types";
@@ -29,8 +29,9 @@ type DeckSceneProps = {
   phase: Phase;
   /** ?debug=box: mostra solo l'astuccio, isolato e ispezionabile (OrbitControls). */
   debugBox?: boolean;
-  /** Inizio del gesto sulla scatola: il gioco fissa l'istante del valore. */
-  onBoxGrab: () => void;
+  /** Inizio del gesto sulla scatola: il gioco registra istante (valore) e
+      punto di presa (seme), validi al completamento dello swipe. */
+  onBoxGrab: (info: BoxGrabInfo) => void;
   /** Swipe completato: la scatola scivola fuori campo (valore confermato). */
   onBoxReleased: () => void;
   /** La scatola è uscita dal campo: si passa alla fase di gioco. */
@@ -112,7 +113,9 @@ export default function DeckScene({
           intensity={2.8}
           color="#ffe7c2"
         />
-        <ScatolinaMesh />
+        <Suspense fallback={null}>
+          <ScatolinaMesh />
+        </Suspense>
         <ContactShadows
           position={[0, 0, 0]}
           opacity={0.58}

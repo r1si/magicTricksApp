@@ -2,7 +2,12 @@
 
 import { useMemo } from "react";
 import * as THREE from "three";
+import { useTexture } from "@react-three/drei";
 import { CARD_W, CARD_H, TOP_Y } from "./decks/cardModel";
+
+// Fronte scatola (immagine reale, stesso dominio → CSP-safe). Applicato sul
+// pannello superiore (quello con il notch), ritagliato dalla geometria.
+const FRONT_URL = "/cards/front-deck.png";
 
 // Scatola di carte (tuck box) aperta, modellata sul reference:
 //  • PANNELLO superiore avorio che copre il mazzo (la "copertura sopra"), con
@@ -15,15 +20,17 @@ import { CARD_W, CARD_H, TOP_Y } from "./decks/cardModel";
 
 const MARGIN_X = 0.03;
 const MARGIN_Z = 0.035;
-const HALF_X = CARD_W / 2 + MARGIN_X;
-const HALF_Z = CARD_H / 2 + MARGIN_Z;
-const BOX_W = 2 * HALF_X;
-const BOX_D = 2 * HALF_Z;
+// Impronta e quota del pannello: esportate — servono a Scatolina per limitare lo
+// swipe alla scatola e per mappare il punto di presa sui quadranti (uv 0..1).
+export const HALF_X = CARD_W / 2 + MARGIN_X;
+export const HALF_Z = CARD_H / 2 + MARGIN_Z;
+export const BOX_W = 2 * HALF_X;
+export const BOX_D = 2 * HALF_Z;
 const WALL_T = 0.013;
 const PANEL_T = 0.009;
 const BASE_T = 0.012;
 // Il pannello superiore corre appena sopra la cima del mazzo.
-const CASE_TOP_Y = TOP_Y + 0.014;
+export const CASE_TOP_Y = TOP_Y + 0.014;
 
 // Pannello superiore e apertura.
 const OPENING_LEN = 0.1; // banda scoperta al lato -Z (apertura)
@@ -86,6 +93,18 @@ function makeTopPanelGeometry(): THREE.BufferGeometry {
     bevelEnabled: false,
   });
   geo.computeVertexNormals();
+  // UV normalizzate sul rettangolo pieno del pannello (x∈[-hw,hw], y∈[0,L]) così
+  // l'immagine del fronte scatola ci si adagia 1:1. Il notch (e gli angoli
+  // arrotondati) sono buchi nella geometria → l'immagine viene ritagliata
+  // esattamente lì, senza maschere. v segue y: chiuso (y=0) → basso immagine,
+  // bordo apertura/notch (y=L) → alto immagine.
+  const pos = geo.attributes.position;
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = (pos.getX(i) + hw) / BOX_W;
+    uv[i * 2 + 1] = pos.getY(i) / L;
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   return geo;
 }
 
@@ -144,6 +163,24 @@ export function ScatolinaMesh() {
     [],
   );
 
+  // Texture del fronte scatola sul pannello superiore (notch incluso: l'immagine
+  // si interrompe sul taglio perché lì non c'è geometria).
+  const frontImg = useTexture(FRONT_URL, (t) => {
+    const tex = Array.isArray(t) ? t[0] : t;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+  });
+  const panel = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        map: frontImg,
+        roughness: 0.82,
+        metalness: 0,
+        side: THREE.DoubleSide,
+      }),
+    [frontImg],
+  );
+
   const topPanel = useMemo(() => makeTopPanelGeometry(), []);
   const lid = useMemo(() => makeLidGeometry(), []);
   const tab = useMemo(() => makeTabGeometry(), []);
@@ -177,10 +214,10 @@ export function ScatolinaMesh() {
         <boxGeometry args={[BOX_W, CASE_TOP_Y, WALL_T]} />
       </mesh>
 
-      {/* Pannello superiore avorio con intaglio: copre il mazzo. */}
+      {/* Pannello superiore: fronte scatola (immagine), intaglio del notch. */}
       <mesh
         geometry={topPanel}
-        material={cardboard}
+        material={panel}
         position={[0, CASE_TOP_Y, HALF_Z]}
         rotation={[-Math.PI / 2, 0, 0]}
       />

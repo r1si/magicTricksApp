@@ -9,6 +9,7 @@ import { methodSeconds, realSeconds } from "./logic/clock";
 import { MethodClock } from "./components/MethodClock";
 import { PhoneClockNotice } from "./components/PhoneClockNotice";
 import DeckScene from "./scene/DeckScene";
+import type { BoxGrabInfo } from "./scene/Scatolina";
 import { DECK_COUNT } from "./scene/decks/cardModel";
 import { overlaps, separationVector } from "./scene/decks/collision";
 import {
@@ -125,6 +126,9 @@ export default function AcaanGame() {
   }, [phase]);
   // Swipe d'estrazione avviato: la scatola scivola fuori e il chrome svanisce.
   const [boxDismissed, setBoxDismissed] = useState(false);
+  // Prima carta girata: da qui il momento scenico è concluso e la X di uscita
+  // torna visibile (in modalità scatolina era sparita con lo swipe).
+  const [firstCardShown, setFirstCardShown] = useState(false);
 
   const setChromeHidden = useGameChrome((s) => s.setHidden);
 
@@ -140,12 +144,31 @@ export default function AcaanGame() {
     useAcaanStore.getState().start();
   }, []);
 
+  // Full screen best-effort (modalità "app"). Richiede un'attivazione utente: al
+  // mount l'attivazione del tocco con cui si è entrati nel gioco è spesso ancora
+  // valida, quindi lo schermo intero parte subito. Se il browser la rifiuta,
+  // `fullscreenTried` torna false e resta il fallback al primo tocco nella scena.
+  const tryFullscreen = useCallback(() => {
+    if (fullscreenTried.current) return;
+    if (useAcaanSettings.getState().clock !== "app") return;
+    const el = document.documentElement;
+    const req = el.requestFullscreen?.bind(el);
+    if (!req) return;
+    fullscreenTried.current = true;
+    req().catch(() => {
+      fullscreenTried.current = false;
+    });
+  }, []);
+  useEffect(() => {
+    tryFullscreen();
+  }, [tryFullscreen]);
+
   // La X di uscita (chrome del layout) resta visibile durante l'intro scatola e
   // sparisce appena parte lo swipe d'estrazione, per tutta la partita. Ripristina
   // alla chiusura del gioco così non influenza gli altri giochi.
   useEffect(() => {
-    if (startMode === "box") setChromeHidden(boxDismissed);
-  }, [startMode, boxDismissed, setChromeHidden]);
+    if (startMode === "box") setChromeHidden(boxDismissed && !firstCardShown);
+  }, [startMode, boxDismissed, firstCardShown, setChromeHidden]);
   useEffect(() => () => setChromeHidden(false), [setChromeHidden]);
 
   // Solo in sviluppo: espone lo store per i test E2E (mai in produzione,
@@ -180,15 +203,47 @@ export default function AcaanGame() {
     useAcaanStore.getState().captureSeconds(seconds);
   }, []);
 
-  // Inizio del gesto sulla scatola: l'istante scelto dal mago. I secondi del
-  // valore si fissano qui ("sulla selezione dalla scatola"), validi al rilascio.
-  const handleBoxGrab = useCallback(() => {
-    pendingSeconds.current = secondsNow();
-  }, [secondsNow]);
+  // Inizio del gesto sulla scatola: l'istante e il punto scelti dal mago.
+  // Secondi (valore) e punto di presa (seme) si REGISTRANO qui — all'inizio
+  // dello swipe — ma si fissano solo al rilascio (swipe completato): un tap
+  // annullato non consuma nulla.
+  const pendingBoxGrab = useRef<BoxGrabInfo | null>(null);
+  const handleBoxGrab = useCallback(
+    (info: BoxGrabInfo) => {
+      pendingSeconds.current = secondsNow();
+      pendingBoxGrab.current = info;
+    },
+    [secondsNow],
+  );
 
-  // Swipe d'estrazione completato: i secondi diventano validi e parte l'uscita
-  // della scatola; orologio e X svaniscono e restano nascosti per la partita.
+  // Swipe d'estrazione completato: seme e secondi diventano validi e parte
+  // l'uscita della scatola; orologio e X svaniscono fino alla prima rivelazione.
+  // Il seme viene dal punto di INIZIO swipe: quadrante "carta" → uv proporzionale
+  // all'impronta della scatola/mazzo; "schermo" → posizione px sul contenitore.
   const handleBoxReleased = useCallback(() => {
+    const info = pendingBoxGrab.current;
+    if (info) {
+      if (useAcaanSettings.getState().quadrant === "card") {
+        useAcaanStore.getState().captureSuit(info.u, info.v, 1, 1);
+      } else {
+        const el = containerRef.current;
+        if (el) {
+          const r = el.getBoundingClientRect();
+          useAcaanStore
+            .getState()
+            .captureSuit(
+              info.clientX - r.left,
+              info.clientY - r.top,
+              r.width,
+              r.height,
+            );
+        }
+      }
+      if (process.env.NODE_ENV !== "production") {
+        // Solo in sviluppo: verifica del quadrante letto allo start dello swipe.
+        console.debug("[acaan] seme fissato:", useAcaanStore.getState().suit);
+      }
+    }
     commitSeconds(pendingSeconds.current ?? secondsNow());
     setBoxDismissed(true);
   }, [commitSeconds, secondsNow]);
@@ -198,14 +253,7 @@ export default function AcaanGame() {
   // tempo è "prima carta") dalla posizione del tocco sullo schermo.
   const handleContainerPointerDown = useCallback(
     (e: React.PointerEvent) => {
-      if (!fullscreenTried.current) {
-        fullscreenTried.current = true;
-        if (useAcaanSettings.getState().clock === "app") {
-          const el = document.documentElement;
-          const req = el.requestFullscreen?.bind(el);
-          if (req) req().catch(() => {});
-        }
-      }
+      tryFullscreen(); // fallback: se al mount è stato rifiutato, riprova ora
 
       if (phaseRef.current === "box-intro") {
         // Il drag della scatola è gestito dalla scena 3D (Scatolina): qui niente
@@ -228,7 +276,7 @@ export default function AcaanGame() {
       }
       commitSeconds(secondsNow()); // "il comando è preso al primo tocco"
     },
-    [commitSeconds, secondsNow],
+    [commitSeconds, secondsNow, tryFullscreen],
   );
 
   // La scena segnala dove (uv) è stata premuta la carta in cima all'INIZIO del
@@ -305,6 +353,7 @@ export default function AcaanGame() {
       face = pickRandomCard(revealedFaces.current);
     }
     if (!face) return null;
+    if (revealedFaces.current.length === 0) setFirstCardShown(true);
     revealedFaces.current = [...revealedFaces.current, face];
     return face;
   }, [secondsNow]);
