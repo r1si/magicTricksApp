@@ -3,7 +3,7 @@
 //   - navigazioni: network-first con fallback alla offline shell (/offline);
 //   - asset statici (_next/static, icone, font, immagini): stale-while-revalidate.
 
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC_CACHE = `static-${VERSION}`;
 const PAGES_CACHE = `pages-${VERSION}`;
 const OFFLINE_URL = "/offline";

@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Progetto nativo generato da Capacitor (contiene il bundle web copiato).
+    "android/**",
   ]),
 ]);
 

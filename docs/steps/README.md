@@ -44,5 +44,6 @@
 | 11 ✅ | `11-accessibilita-performance.done.md` | A11y, performance mobile, audit PWA, rifinitura |
 | 12 ✅ | `12-acaan-mazzo-camera-drag.done.md` | Mazzo dettagliato (3 varianti), camera dall'alto, drag realistico |
 | 13 ✅ | `13-acaan-modalita-scatolina.done.md` | Modalità di partenza mazzo/scatolina, swipe d'estrazione, valore semplificato |
+| 14 ✅ | `14-flip-force-predizione.done.md` | Gioco "La Predizione" (Flip Force): sensor engine, out multipli, dossier con studio |
 
 Eseguire **in ordine**: ogni step assume completati i precedenti.

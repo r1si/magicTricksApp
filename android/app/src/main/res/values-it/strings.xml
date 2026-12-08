@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Nome dell'app per i device in italiano. Solo le stringhe visibili:
+     package_name e custom_url_scheme NON vanno localizzati. -->
+<resources>
+    <string name="app_name">Trucchi di Magia</string>
+    <string name="title_activity_main">Trucchi di Magia</string>
+</resources>

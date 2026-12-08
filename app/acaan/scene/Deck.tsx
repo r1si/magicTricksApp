@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Suspense,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  type RefObject,
-} from "react";
+import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
@@ -30,6 +24,7 @@ import type {
 
 // Dorso fornito dall'utente (rider-back blu). Stesso dominio → CSP-safe.
 const BACK_URL = "/cards/backCard.png";
+useTexture.preload(BACK_URL);
 
 // Ordine gruppi makeCardGeometry: faccia +Y, faccia -Y, bordo arrotondato.
 type Mats = THREE.Material[];
@@ -202,13 +197,9 @@ function FotoDeck({
 
 /**
  * Mazzo 3D (stile "Foto": dorso a immagine reale, facce procedurali). L'immagine
- * del dorso è caricata in Suspense; le luci base montate da DeckScene tengono la
- * scena visibile nel frattempo.
+ * del dorso SOSPENDE: nessun Suspense qui dentro, è DeckScene a montare mazzo e
+ * scatolina in un unico boundary così compaiono insieme, a texture pronte.
  */
 export function Deck(props: DeckProps) {
-  return (
-    <Suspense fallback={null}>
-      <FotoDeck {...props} />
-    </Suspense>
-  );
+  return <FotoDeck {...props} />;
 }

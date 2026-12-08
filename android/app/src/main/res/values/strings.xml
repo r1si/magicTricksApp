@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Default (tutte le lingue tranne l'italiano): nome inglese.
+     L'override italiano è in values-it/strings.xml. -->
+<resources>
+    <string name="app_name">Magic Tricks</string>
+    <string name="title_activity_main">Magic Tricks</string>
+    <string name="package_name">r1si.magictrick</string>
+    <string name="custom_url_scheme">r1si.magictrick</string>
+</resources>

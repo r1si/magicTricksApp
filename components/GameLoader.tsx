@@ -12,6 +12,11 @@ const GAME_LOADERS: Record<string, ComponentType> = {
     ssr: false,
     loading: () => <GameLoading />,
   }),
+  // Modulo Flip Force (ssr:false: sensori di movimento e canvas → solo client).
+  "la-predizione": dynamic(() => import("@/app/flip-force/FlipForceGame"), {
+    ssr: false,
+    loading: () => <GameLoading />,
+  }),
 };
 
 export function GameLoader({ slug }: { slug: string }) {

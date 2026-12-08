@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CloseIcon } from "@/components/icons/CloseIcon";
+import { useDict } from "@/lib/i18n";
 
 /**
  * Promemoria mostrato quando l'orologio del metodo è quello del TELEFONO: il
@@ -10,6 +11,7 @@ import { CloseIcon } from "@/components/icons/CloseIcon";
  * richiudibile. Non cattura i gesti del canvas (solo il pulsante di chiusura).
  */
 export function PhoneClockNotice() {
+  const dict = useDict();
   const [open, setOpen] = useState(true);
   if (!open) return null;
 
@@ -18,16 +20,15 @@ export function PhoneClockNotice() {
       <div className="keyline pointer-events-auto flex max-w-sm items-start gap-3 px-3 py-2.5">
         <div className="flex flex-col gap-0.5">
           <span className="text-gold-500/90 font-mono text-[0.65rem] tracking-[0.18em] uppercase">
-            Orologio del telefono
+            {dict.acaanGame.phoneClock.title}
           </span>
           <span className="text-ivory-50/75 text-xs">
-            Il valore segue i secondi reali. Attivali nell’orologio del tuo
-            dispositivo per leggerli a colpo d’occhio.
+            {dict.acaanGame.phoneClock.body}
           </span>
         </div>
         <button
           type="button"
-          aria-label="Chiudi promemoria"
+          aria-label={dict.acaanGame.phoneClock.close}
           onClick={() => setOpen(false)}
           className="text-ivory-50/50 hover:text-ivory-50 -mr-1 shrink-0 transition-colors"
         >

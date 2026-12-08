@@ -25,16 +25,20 @@ export const GAMES: Game[] = [
     suit: "spades",
     index: "A",
   },
+  {
+    // Modulo "Flip Force": il titolo di scena resta innocuo per lo spettatore.
+    slug: "la-predizione",
+    title: "La Predizione",
+    subtitle: "Il foglio non mente",
+    status: "available",
+    icon: "/icons/acaan.svg",
+    suit: "hearts",
+    index: "Q",
+  },
   // Giochi futuri: carte ancora coperte sul tavolo.
   {
     slug: "il-pensiero",
     title: "Il Pensiero",
-    status: "coming-soon",
-    icon: "/icons/acaan.svg",
-  },
-  {
-    slug: "la-predizione",
-    title: "La Predizione",
     status: "coming-soon",
     icon: "/icons/acaan.svg",
   },

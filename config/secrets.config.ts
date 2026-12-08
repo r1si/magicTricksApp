@@ -8,5 +8,10 @@ export type Secret = {
 
 export const SECRETS: Secret[] = [
   { slug: "acaan", title: "ACAAN", subtitle: "Any Card At Any Number" },
+  {
+    slug: "la-predizione",
+    title: "La Predizione",
+    subtitle: "Flip Force — la predizione a scelta multipla",
+  },
   // I prossimi dossier si aggiungono qui.
 ];

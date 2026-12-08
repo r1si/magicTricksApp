@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useSyncExternalStore } from "react";
 import { SuitIcon, type Suit } from "@/components/icons/SuitIcon";
+import { Rich, useDict } from "@/lib/i18n";
 import {
   useAcaanSettings,
   DEFAULT_SETTINGS,
@@ -86,6 +87,7 @@ function SettingGroup<T extends string>({
   options,
   value,
   defaultValue,
+  defaultBadge,
   onChange,
   children,
 }: {
@@ -95,6 +97,7 @@ function SettingGroup<T extends string>({
   options: Option<T>[];
   value: T;
   defaultValue: T;
+  defaultBadge: string;
   onChange: (v: T) => void;
   children?: React.ReactNode;
 }) {
@@ -132,7 +135,7 @@ function SettingGroup<T extends string>({
                 <span className="flex items-center gap-1.5">
                   {o.value === defaultValue && (
                     <span className="text-ivory-50/45 font-mono text-[0.6rem] tracking-wider uppercase">
-                      default
+                      {defaultBadge}
                     </span>
                   )}
                   <span
@@ -179,6 +182,8 @@ function useHydrated(): boolean {
 
 export function AcaanSettingsPanel() {
   const hydrated = useHydrated();
+  const dict = useDict();
+  const t = dict.acaanSettings;
 
   const live = useAcaanSettings();
   const s: AcaanSettings = hydrated ? live : DEFAULT_SETTINGS;
@@ -186,55 +191,53 @@ export function AcaanSettingsPanel() {
   return (
     <section className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        <Eyebrow>La tua messinscena</Eyebrow>
-        <h2 className="text-display text-title">Modalità di integrazione</h2>
-        <p className="text-ivory-50/70">
-          Scegli come dare i due comandi — seme e valore — e quale orologio
-          usare. Le impostazioni restano salvate e valgono per le prossime
-          partite.
-        </p>
+        <Eyebrow>{t.eyebrow}</Eyebrow>
+        <h2 className="text-display text-title">{t.title}</h2>
+        <p className="text-ivory-50/70">{t.intro}</p>
       </div>
 
       <SettingGroup<StartMode>
-        eyebrow="L'avvio"
-        title="Modalità di partenza"
-        intro="Come comincia il gioco. Variare l'avvio sposta l'attenzione dello spettatore lontano dall'orologio."
+        eyebrow={t.start.eyebrow}
+        title={t.start.title}
+        intro={t.start.intro}
         value={s.startMode}
         defaultValue={DEFAULT_SETTINGS.startMode}
+        defaultBadge={dict.common.defaultBadge}
         onChange={live.setStartMode}
         options={[
           {
             value: "deck",
-            label: "Mazzo",
-            desc: "Si parte direttamente dal mazzo sul feltro (comportamento classico).",
-            note: "Comando 2 (valore): i secondi si fissano all'inizio dello swipe della prima carta — come ora.",
+            label: t.start.deckLabel,
+            desc: t.start.deckDesc,
+            note: t.start.deckNote,
           },
           {
             value: "box",
-            label: "Scatolina",
-            desc: "Il mazzo parte dentro la scatola aperta; lo spettatore la estrae con uno swipe verso il basso.",
-            note: "Comando 2 (valore): i secondi si fissano sullo swipe con cui estrai la scatola. Subito dopo orologio e uscita spariscono per il resto della partita.",
+            label: t.start.boxLabel,
+            desc: t.start.boxDesc,
+            note: t.start.boxNote,
           },
         ]}
       />
 
       <SettingGroup<QuadrantRef>
-        eyebrow="Comando 1 — il seme"
-        title="Quadrante di riferimento"
-        intro="Dove leggere i quattro quadranti che fissano il seme della carta."
+        eyebrow={t.quadrant.eyebrow}
+        title={t.quadrant.title}
+        intro={t.quadrant.intro}
         value={s.quadrant}
         defaultValue={DEFAULT_SETTINGS.quadrant}
+        defaultBadge={dict.common.defaultBadge}
         onChange={live.setQuadrant}
         options={[
           {
             value: "card",
-            label: "Carta",
-            desc: "Il seme nasce dal punto in cui tocchi la prima carta. Vale a swipe completato o al doppio tap.",
+            label: t.quadrant.cardLabel,
+            desc: t.quadrant.cardDesc,
           },
           {
             value: "screen",
-            label: "Schermo",
-            desc: "Il seme nasce dal quadrante dello schermo al primo tocco: una volta premuto, la scelta è fatta.",
+            label: t.quadrant.screenLabel,
+            desc: t.quadrant.screenDesc,
           },
         ]}
       >
@@ -242,50 +245,45 @@ export function AcaanSettingsPanel() {
           <QuadrantFigure
             src="/segreti/acaan/card.png"
             ratio="180 / 215"
-            caption="Carta — dove tocchi sul mazzo"
+            caption={t.quadrant.captionCard}
           />
           <QuadrantFigure
             src="/segreti/acaan/screen.png"
             ratio="272 / 360"
-            caption="Schermo — quadrante al primo tocco"
+            caption={t.quadrant.captionScreen}
           />
         </div>
       </SettingGroup>
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <Eyebrow>Comando 2 — il valore</Eyebrow>
-          <h3 className="text-display text-title">Tempo</h3>
+          <Eyebrow>{t.time.eyebrow}</Eyebrow>
+          <h3 className="text-display text-title">{t.time.title}</h3>
         </div>
         <p className="text-ivory-50/70">
-          I secondi che fissano il valore si bloccano sempre all’inizio del
-          gesto — l’istante che scegli — e valgono solo se completi il gesto. Il
-          momento esatto dipende dalla modalità di partenza: in{" "}
-          <strong className="text-ivory-50">mazzo</strong> è l’inizio dello
-          swipe della prima carta; in{" "}
-          <strong className="text-ivory-50">scatolina</strong> è lo swipe con
-          cui estrai la scatola.
+          <Rich text={t.time.body} />
         </p>
       </section>
 
       <SettingGroup<ClockRef>
-        eyebrow="Lo strumento"
-        title="Orologio"
-        intro="Quale orologio fornisce i secondi del valore."
+        eyebrow={t.clock.eyebrow}
+        title={t.clock.title}
+        intro={t.clock.intro}
         value={s.clock}
         defaultValue={DEFAULT_SETTINGS.clock}
+        defaultBadge={dict.common.defaultBadge}
         onChange={live.setClock}
         options={[
           {
             value: "app",
-            label: "In app",
-            desc: "Contatore discreto in alto a sinistra. Il gioco prova ad andare a tutto schermo.",
+            label: t.clock.appLabel,
+            desc: t.clock.appDesc,
           },
           {
             value: "phone",
-            label: "Telefono",
-            desc: "Il valore segue i secondi reali dell'orologio di sistema.",
-            note: "Ricordati di attivare i secondi nell'orologio del tuo dispositivo: senza, non puoi leggere il valore.",
+            label: t.clock.phoneLabel,
+            desc: t.clock.phoneDesc,
+            note: t.clock.phoneNote,
           },
         ]}
       />

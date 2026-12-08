@@ -2,6 +2,9 @@ import type { MetadataRoute } from "next";
 
 // Next.js serve questo come /manifest.webmanifest e aggiunge automaticamente
 // il <link rel="manifest"> in <head>.
+// Richiesto dall'export statico della build mobile (output: "export"); per il
+// web non cambia nulla, il manifest è già statico.
+export const dynamic = "force-static";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Trucchi di Magia",

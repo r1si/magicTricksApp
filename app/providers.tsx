@@ -6,6 +6,7 @@ import {
   QueryClientProvider,
   isServer,
 } from "@tanstack/react-query";
+import { LocaleProvider } from "@/lib/i18n";
 
 function makeQueryClient() {
   return new QueryClient({
@@ -35,6 +36,8 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(getQueryClient);
 
   return (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <QueryClientProvider client={queryClient}>
+      <LocaleProvider>{children}</LocaleProvider>
+    </QueryClientProvider>
   );
 }

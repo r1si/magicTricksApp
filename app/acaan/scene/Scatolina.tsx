@@ -34,7 +34,6 @@ const SHOW_QUADRANTS =
 // schermo) e sparisce, lasciando il mazzo.
 const OFF = new THREE.Vector3(0, -0.15, 3.4);
 
-const CLAMP_X = 0.62;
 const CLAMP_Z = 1.3;
 const DRAG_THRESHOLD = 6;
 
@@ -91,10 +90,11 @@ type ScatolinaProps = {
 };
 
 /**
- * Scatolina aperta che contiene visivamente il mazzo reale (vista e camera
- * invariate). Si trascina come una carta — segue il dito sul piano del tavolo —
- * e al rilascio scivola fuori dallo schermo verso il basso. È solo scenografia
- * d'avvio: il mazzo interattivo vero resta quello sotto.
+ * Scatolina aperta che lascia intravedere il mazzo reale dall'apertura (vista
+ * e camera invariate). Si SFILA soltanto: il gesto verso il basso la fa
+ * scorrere lungo +Z (mai di lato né indietro) e al rilascio scivola fuori
+ * dallo schermo: il mazzo, fermo, esce dal lato aperto senza compenetrazioni.
+ * È solo scenografia d'avvio: il mazzo interattivo vero resta quello sotto.
  */
 export function Scatolina({ onGrab, onReleased, onExited }: ScatolinaProps) {
   const grp = useRef<THREE.Group>(null);
@@ -104,6 +104,9 @@ export function Scatolina({ onGrab, onReleased, onExited }: ScatolinaProps) {
     pointerId: null as number | null,
     startX: 0,
     startY: 0,
+    // Offset Z tra punto di presa e centro scatola: la scatola si sfila da
+    // dove la afferri, senza saltare sotto il dito.
+    grabZ: 0,
     dragging: false,
   });
   const motion = useRef({
@@ -135,10 +138,14 @@ export function Scatolina({ onGrab, onReleased, onExited }: ScatolinaProps) {
       _ndc.set(c.ndcX, c.ndcY);
       raycaster.setFromCamera(_ndc, camera);
       if (raycaster.ray.intersectPlane(TABLE_PLANE, _hit)) {
+        // Estrazione guidata, non drag libero: la scatola scorre SOLO lungo
+        // +Z (verso l'osservatore, giù sullo schermo), mai indietro né di
+        // lato — così il mazzo esce sempre dall'apertura senza compenetrare
+        // pareti (niente glitch di trasparenza).
         m.target.set(
-          clamp(_hit.x, -CLAMP_X, CLAMP_X),
           0,
-          clamp(_hit.z, -CLAMP_Z, CLAMP_Z),
+          0,
+          clamp(_hit.z - gesture.current.grabZ, 0, CLAMP_Z),
         );
         stepSpring(
           g.position,
@@ -188,6 +195,7 @@ export function Scatolina({ onGrab, onReleased, onExited }: ScatolinaProps) {
     ge.pointerId = e.pointerId;
     ge.startX = e.nativeEvent.clientX;
     ge.startY = e.nativeEvent.clientY;
+    ge.grabZ = lz;
     ge.dragging = false;
     control.current.ndcX = e.pointer.x;
     control.current.ndcY = e.pointer.y;
@@ -206,9 +214,10 @@ export function Scatolina({ onGrab, onReleased, onExited }: ScatolinaProps) {
     const ge = gesture.current;
     if (ge.pointerId !== e.pointerId || motion.current.released) return;
     e.stopPropagation();
-    const dx = e.nativeEvent.clientX - ge.startX;
+    // Lo sfilamento parte solo se il gesto va VERSO IL BASSO dello schermo:
+    // movimenti laterali o verso l'alto non estraggono la scatola.
     const dy = e.nativeEvent.clientY - ge.startY;
-    if (!ge.dragging && Math.hypot(dx, dy) <= DRAG_THRESHOLD) return;
+    if (!ge.dragging && dy <= DRAG_THRESHOLD) return;
     ge.dragging = true;
     control.current.active = true;
     control.current.ndcX = e.pointer.x;

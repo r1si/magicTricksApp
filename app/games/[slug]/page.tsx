@@ -5,7 +5,10 @@ import { GameLoader } from "@/components/GameLoader";
 
 type Params = { params: Promise<{ slug: string }> };
 
-// Pre-genera staticamente le route dei giochi giocabili.
+// Pre-genera staticamente le route dei giochi giocabili. Con l'export statico
+// (build mobile) non esistono route a runtime: slug fuori lista → 404.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return GAMES.filter((g) => g.status === "available").map((g) => ({
     slug: g.slug,

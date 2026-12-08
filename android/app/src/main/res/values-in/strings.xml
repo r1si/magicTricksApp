@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- "in" è il qualifier legacy di Android per l'indonesiano (id). -->
+<resources>
+    <string name="app_name">Trik Sulap</string>
+    <string name="title_activity_main">Trik Sulap</string>
+</resources>

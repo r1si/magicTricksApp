@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { SECRETS } from "@/config/secrets.config";
 import { KeyholeIcon } from "@/components/icons/KeyholeIcon";
+import { useDict, type Dictionary } from "@/lib/i18n";
 
 /**
  * Pulsante "segreto" flottante (in basso a destra della Home). Apre un piccolo
@@ -11,6 +12,7 @@ import { KeyholeIcon } from "@/components/icons/KeyholeIcon";
  * Discreto e tematico: il buco della serratura come accesso al metodo.
  */
 export function SecretFab() {
+  const dict = useDict();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -39,11 +41,11 @@ export function SecretFab() {
       {open && (
         <div
           role="menu"
-          aria-label="Segreti del mago"
+          aria-label={dict.home.secretsMenuLabel}
           className="animate-card-in keyline w-66 origin-bottom-right overflow-hidden p-2"
         >
           <p className="text-gold-500/90 px-2 pt-1 pb-2 font-mono text-[0.65rem] tracking-wider uppercase">
-            Dossier del mago
+            {dict.home.secretsMenuTitle}
           </p>
           <ul className="flex flex-col">
             {SECRETS.map((s) => (
@@ -59,10 +61,11 @@ export function SecretFab() {
                   </span>
                   <span className="flex flex-col">
                     <span className="text-display text-sm leading-tight">
-                      {s.title}
+                      {dict.secrets[s.slug as keyof Dictionary["secrets"]]
+                        ?.title ?? s.title}
                     </span>
                     <span className="text-ivory-50/55 text-xs">
-                      Come funziona e come eseguirlo
+                      {dict.home.secretsMenuItemHint}
                     </span>
                   </span>
                 </Link>
@@ -76,7 +79,7 @@ export function SecretFab() {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Segreti del mago"
+        aria-label={dict.home.secretsMenuLabel}
         onClick={() => setOpen((v) => !v)}
         className="border-ivory-50/30 bg-surface text-gold-500 shadow-float hover:border-ivory-50/60 hover:shadow-glow-gold inline-flex h-14 w-14 items-center justify-center rounded-full border-[1.5px] transition-[transform,box-shadow,border-color] duration-150 ease-out active:scale-95"
       >

@@ -12,7 +12,7 @@ import {
 import { Deck } from "./Deck";
 import { CameraIntro } from "./CameraIntro";
 import { Scatolina, type BoxGrabInfo } from "./Scatolina";
-import { ScatolinaMesh } from "./ScatolinaMesh";
+import { CASE_BOTTOM_Y, ScatolinaMesh } from "./ScatolinaMesh";
 import type { Card } from "@/lib/cards";
 import type { CardControl, CardXform, DealtCard } from "./decks/types";
 
@@ -117,7 +117,7 @@ export default function DeckScene({
           <ScatolinaMesh />
         </Suspense>
         <ContactShadows
-          position={[0, 0, 0]}
+          position={[0, CASE_BOTTOM_Y - 0.001, 0]}
           opacity={0.58}
           scale={3.2}
           blur={2.0}
@@ -154,38 +154,40 @@ export default function DeckScene({
         color="#ffe7c2"
       />
 
-      {/* Mazzo sempre presente. Durante l'intro scatolina è visibile sotto la
-          custodia, ma non interattivo (il catcher della scatola scherma i tap). */}
-      <Deck
-        dealt={dealt}
-        control={control}
-        activeXform={activeXform}
-        activeKey={activeKey}
-        remaining={remaining}
-        topFace={topFace}
-        topRevealed={topRevealed}
-        onDeal={onDeal}
-        onRevealCard={onRevealCard}
-        onRevealTop={onRevealTop}
-        onPointerDownInfo={onPointerDownInfo}
-        onCull={onCull}
-      />
+      {/* Mazzo sempre presente (durante l'intro fa capolino dall'apertura
+          dell'astuccio, ma non è interattivo: il catcher della scatola scherma
+          i tap). Mazzo e scatolina condividono QUESTO Suspense: compaiono
+          insieme, a texture pronte — niente mazzo che spunta prima. */}
+      <Suspense fallback={null}>
+        <Deck
+          dealt={dealt}
+          control={control}
+          activeXform={activeXform}
+          activeKey={activeKey}
+          remaining={remaining}
+          topFace={topFace}
+          topRevealed={topRevealed}
+          onDeal={onDeal}
+          onRevealCard={onRevealCard}
+          onRevealTop={onRevealTop}
+          onPointerDownInfo={onPointerDownInfo}
+          onCull={onCull}
+        />
 
-      {phase === "box-intro" && (
-        <Suspense fallback={null}>
+        {phase === "box-intro" && (
           <Scatolina
             onGrab={onBoxGrab}
             onReleased={onBoxReleased}
             onExited={onBoxExited}
           />
-        </Suspense>
-      )}
+        )}
+      </Suspense>
 
       {/* Ombra di contatto: l'ombra è già morbida (blur 2.0), quindi 128 di
           risoluzione è indistinguibile da 256 ma dimezza il costo del pass
           che gira a ogni frame su tutta la geometria (pila + carte distribuite). */}
       <ContactShadows
-        position={[0, 0, 0]}
+        position={[0, CASE_BOTTOM_Y - 0.001, 0]}
         opacity={0.58}
         scale={3.2}
         blur={2.0}

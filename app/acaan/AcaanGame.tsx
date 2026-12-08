@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SUITS, type Card } from "@/lib/cards";
 import { useGameChrome } from "@/lib/gameChrome";
+import { useDict } from "@/lib/i18n";
 import { useAcaanStore } from "./state/store";
 import { useAcaanSettings } from "./state/settings";
 import { methodSeconds, realSeconds } from "./logic/clock";
@@ -61,6 +62,7 @@ function pickRandomCard(used: Card[]): Card {
 //  • Orologio: "app" → contatore interno (full screen best-effort); "telefono" →
 //    secondi reali del sistema (con promemoria).
 export default function AcaanGame() {
+  const dict = useDict();
   // Stato transiente del drag (no re-render): la scena lo legge in useFrame e
   // proietta l'NDC sul piano del tavolo.
   const controlRef = useRef<CardControl>(initialCardControl());
@@ -151,6 +153,8 @@ export default function AcaanGame() {
   const tryFullscreen = useCallback(() => {
     if (fullscreenTried.current) return;
     if (useAcaanSettings.getState().clock !== "app") return;
+    // Solo su mobile/touch: su desktop il fullscreen non deve mai scattare.
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
     const el = document.documentElement;
     const req = el.requestFullscreen?.bind(el);
     if (!req) return;
@@ -491,7 +495,7 @@ export default function AcaanGame() {
           className="text-ivory-50/70 pointer-events-none absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] z-10 text-center text-sm tracking-wide transition-opacity duration-500"
           style={{ opacity: boxDismissed ? 0 : 1 }}
         >
-          Estrai la scatolina per iniziare.
+          {dict.acaanGame.extractBox}
         </p>
       )}
     </div>

@@ -1,17 +1,24 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ComponentType } from "react";
 import { SECRETS } from "@/config/secrets.config";
+import { BackToCollectionLink } from "../BackToCollectionLink";
 import AcaanSecret from "../_content/acaan";
+import FlipForceSecret from "../_content/flip-force";
 
-// Registro dei contenuti: slug → dossier. I segreti sono pagine statiche
-// (nessun 3D) → server component, ottime per perf/SEO.
+// Registro dei contenuti: slug → dossier. I segreti sono pagine perlopiù
+// statiche → server component; le parti interattive (es. lo studio di Flip
+// Force) sono client component annidati.
 const CONTENT: Record<string, ComponentType> = {
   acaan: AcaanSecret,
+  "la-predizione": FlipForceSecret,
 };
 
 type Params = { params: Promise<{ slug: string }> };
+
+// Con l'export statico (build mobile) non esistono route a runtime: gli slug
+// dei segreti sono tutti pre-generati, fuori lista → 404.
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return SECRETS.map((s) => ({ slug: s.slug }));
@@ -32,12 +39,7 @@ export default async function SecretPage({ params }: Params) {
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-8">
-      <Link
-        href="/"
-        className="text-ivory-50/60 hover:text-ivory-50 inline-flex items-center gap-2 self-start text-sm transition-colors"
-      >
-        <span aria-hidden>←</span> Torna alla collezione
-      </Link>
+      <BackToCollectionLink />
       <Content />
     </main>
   );

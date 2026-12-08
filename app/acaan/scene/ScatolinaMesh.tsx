@@ -1,21 +1,26 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useTexture } from "@react-three/drei";
 import { CARD_W, CARD_H, TOP_Y } from "./decks/cardModel";
 
-// Fronte scatola (immagine reale, stesso dominio → CSP-safe). Applicato sul
-// pannello superiore (quello con il notch), ritagliato dalla geometria.
+// Immagini reali della scatola (stesso dominio → CSP-safe): copertina sul
+// pannello superiore, fondo con codice a barre sul lato corto verso la camera.
 const FRONT_URL = "/cards/front-deck.png";
+const UNDER_URL = "/cards/underDeck.png";
+useTexture.preload(FRONT_URL);
+useTexture.preload(UNDER_URL);
 
-// Scatola di carte (tuck box) aperta, modellata sul reference:
-//  • PANNELLO superiore avorio che copre il mazzo (la "copertura sopra"), con
-//    angoli arrotondati sul lato chiuso e INTAGLIO del pollice sul bordo apertura;
-//  • COPERTURA ad arco ("lapide") incernierata sul RETRO/fondo (-Z) e ribaltata
-//    aperta, adagiata sul feltro dietro la scatola;
-//  • due LINGUETTE sottili (dust flap) agli angoli dell'apertura, aperte a ~45°.
-// Solo la cima del mazzo fa capolino dall'apertura/intaglio, come una scatola vera.
+// Astuccio APERTO sul lato -Z (alto schermo), modellato sulle foto reali:
+//  • PANNELLO superiore con la copertina, angoli SQUADRATI (niente raggi che
+//    ritagliano l'immagine) e intaglio del pollice sul bordo dell'apertura;
+//  • banda scoperta all'apertura: la cima del mazzo fa capolino da lì;
+//  • lato -Z senza parete: quando la scatola scivola via verso l'osservatore
+//    (+Z) il mazzo, fermo, ESCE dall'apertura senza compenetrare la geometria;
+//  • parete +Z (verso la camera) con la stampa del fondo (codice a barre);
+//  • COPERTURA ad arco ("lapide") ribaltata aperta dietro la scatola e due
+//    LINGUETTE laterali (dust flap) separate dal corpo e aperte verso fuori.
 // Geometria centrata sull'origine. Y=0 = piano del tavolo. Apertura verso -Z.
 
 const MARGIN_X = 0.03;
@@ -29,13 +34,14 @@ export const BOX_D = 2 * HALF_Z;
 const WALL_T = 0.013;
 const PANEL_T = 0.009;
 const BASE_T = 0.012;
+// Il piano delle ombre deve stare sotto l'astuccio, non sulla faccia interna.
+export const CASE_BOTTOM_Y = -BASE_T;
 // Il pannello superiore corre appena sopra la cima del mazzo.
 export const CASE_TOP_Y = TOP_Y + 0.014;
 
 // Pannello superiore e apertura.
 const OPENING_LEN = 0.1; // banda scoperta al lato -Z (apertura)
 const COVER_LEN = BOX_D - OPENING_LEN; // profondità del pannello
-const PANEL_R = 0.04; // angoli arrotondati del lato chiuso
 const NOTCH_R = 0.085; // intaglio del pollice sul bordo dell'apertura
 
 // Copertura ad arco pieno, incernierata sul fondo/retro e adagiata a terra.
@@ -44,43 +50,83 @@ const LID_STRAIGHT = 0.05;
 const LID_TILT = 0.06; // rad sopra il piano (0 = adagiata a terra)
 const LID_HINGE_Y = 0.004;
 
-// Linguette laterali (dust flap): sottili, all'apertura, aperte a ~45°.
-const TAB_W = 0.018;
-const TAB_H = 0.13;
-const TAB_R = 0.009;
-const TAB_Z = -HALF_Z + 0.03;
-const TAB_LIFT = 0.34; // quanto si sollevano dal piano (rad)
-const TAB_SPLAY = Math.PI / 4; // divaricazione verso l'esterno (45°)
+// Le pareti terminano al bordo del pannello. Il tratto all'apertura è una
+// linguetta autonoma, incernierata sul solo bordo verticale (foto reali).
+const FLAP_T = 0.003;
+const TAB_H = 0.095;
+const TAB_Z = -HALF_Z + OPENING_LEN;
+const TAB_SPLAY = Math.PI / 7;
 
 const ARC = 24;
 
-function quarter(
-  s: THREE.Shape,
-  cx: number,
-  cy: number,
-  r: number,
-  a0: number,
-  a1: number,
-) {
-  for (let i = 1; i <= 8; i++) {
-    const a = a0 + (a1 - a0) * (i / 8);
-    s.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+// Cartoncino procedurale: fibra fine e irregolare, senza immagini esterne.
+// La stessa mappa serve da micro-rilievo; mipmap per non scintillare sul mobile.
+function makePaperGrain(pronounced = false): THREE.DataTexture {
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  let seed = 73421;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let y = 0; y < size; y++) {
+    let fiber = 0;
+    for (let x = 0; x < size; x++) {
+      fiber = fiber * 0.65 + (random() - 0.5) * 0.35;
+      const value = THREE.MathUtils.clamp(
+        Math.round(
+          pronounced
+            ? 222 + fiber * 85 + (random() - 0.5) * 36
+            : 243 + fiber * 18 + (random() - 0.5) * 10,
+        ),
+        0,
+        255,
+      );
+      const i = (y * size + x) * 4;
+      data.set([value, value, value, 255], i);
+    }
   }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.setScalar(pronounced ? 1 : 2);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
 }
 
-// Pannello superiore: rettangolo con angoli arrotondati sul lato chiuso (y=0) e,
-// sul bordo dell'apertura (y=COVER_LEN), l'intaglio semicircolare del pollice.
+// Materiali distinti sulle due facce e sul bordo di taglio. Estrusione sottile,
+// non due superfici sovrapposte: nessuno z-fighting durante l'orbita.
+function setPaperGroups(geo: THREE.BufferGeometry) {
+  const normal = geo.getAttribute("normal");
+  geo.clearGroups();
+  let start = 0;
+  let previous = -1;
+  for (let i = 0; i < normal.count; i += 3) {
+    const z = normal.getZ(i);
+    const material = z > 0.9 ? 0 : z < -0.9 ? 1 : 2;
+    if (material !== previous) {
+      if (i > start) geo.addGroup(start, i - start, previous);
+      start = i;
+      previous = material;
+    }
+  }
+  geo.addGroup(start, normal.count - start, previous);
+  return geo;
+}
+
+// Pannello superiore: rettangolo ad angoli SQUADRATI con, sul bordo
+// dell'apertura (y=COVER_LEN), l'intaglio semicircolare del pollice.
 // Shape in XY (x = larghezza, y = profondità), estrusa e poi adagiata.
 function makeTopPanelGeometry(): THREE.BufferGeometry {
   const hw = BOX_W / 2;
-  const r = PANEL_R;
   const L = COVER_LEN;
   const s = new THREE.Shape();
   s.moveTo(-hw, L); // bordo apertura, sinistra
-  s.lineTo(-hw, r);
-  quarter(s, -hw + r, r, r, Math.PI, Math.PI * 1.5); // angolo chiuso SX
-  s.lineTo(hw - r, 0);
-  quarter(s, hw - r, r, r, Math.PI * 1.5, Math.PI * 2); // angolo chiuso DX
+  s.lineTo(-hw, 0);
+  s.lineTo(hw, 0); // lato chiuso, spigoli vivi: copertina integra
   s.lineTo(hw, L); // bordo apertura, destra
   s.lineTo(NOTCH_R, L);
   for (let i = 1; i <= ARC; i++) {
@@ -93,11 +139,10 @@ function makeTopPanelGeometry(): THREE.BufferGeometry {
     bevelEnabled: false,
   });
   geo.computeVertexNormals();
-  // UV normalizzate sul rettangolo pieno del pannello (x∈[-hw,hw], y∈[0,L]) così
-  // l'immagine del fronte scatola ci si adagia 1:1. Il notch (e gli angoli
-  // arrotondati) sono buchi nella geometria → l'immagine viene ritagliata
-  // esattamente lì, senza maschere. v segue y: chiuso (y=0) → basso immagine,
-  // bordo apertura/notch (y=L) → alto immagine.
+  // UV normalizzate sul pannello (x∈[-hw,hw], y∈[0,L]) così l'immagine del
+  // fronte scatola ci si adagia intera. L'unico ritaglio è il notch (buco nella
+  // geometria → l'immagine si interrompe esattamente lì, come sul cartone vero).
+  // v segue y: lato chiuso (y=0) → basso immagine, apertura (y=L) → alto.
   const pos = geo.attributes.position;
   const uv = new Float32Array(pos.count * 2);
   for (let i = 0; i < pos.count; i++) {
@@ -105,7 +150,7 @@ function makeTopPanelGeometry(): THREE.BufferGeometry {
     uv[i * 2 + 1] = pos.getY(i) / L;
   }
   geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-  return geo;
+  return setPaperGroups(geo);
 }
 
 // Copertura ad arco pieno. Shape in XY, hinge a y=0.
@@ -120,21 +165,39 @@ function makeLidGeometry(): THREE.BufferGeometry {
   }
   s.lineTo(hw, 0);
   s.lineTo(-hw, 0);
-  return new THREE.ShapeGeometry(s);
+  return setPaperGroups(
+    new THREE.ExtrudeGeometry(s, {
+      depth: FLAP_T,
+      steps: 1,
+      bevelEnabled: false,
+    }),
+  );
 }
 
-// Linguetta sottile ad angoli arrotondati, hinge a y=0.
+// Profilo laterale: cerniera verticale a x=0, estremità libera rastremata.
+// Un piccolo taglio in alto e in basso rende visibile il distacco dal corpo.
 function makeTabGeometry(): THREE.BufferGeometry {
-  const hw = TAB_W / 2;
-  const r = Math.min(TAB_R, hw, TAB_H / 2);
   const s = new THREE.Shape();
-  s.moveTo(-hw, 0);
-  s.lineTo(hw, 0);
-  s.lineTo(hw, TAB_H - r);
-  quarter(s, hw - r, TAB_H - r, r, 0, Math.PI / 2);
-  quarter(s, -hw + r, TAB_H - r, r, Math.PI / 2, Math.PI);
-  s.lineTo(-hw, 0);
-  return new THREE.ShapeGeometry(s);
+  s.moveTo(0, 0.005);
+  s.lineTo(TAB_H * 0.78, 0.019);
+  s.quadraticCurveTo(TAB_H, 0.023, TAB_H, 0.039);
+  s.lineTo(TAB_H, CASE_TOP_Y - 0.035);
+  s.quadraticCurveTo(
+    TAB_H,
+    CASE_TOP_Y - 0.019,
+    TAB_H * 0.78,
+    CASE_TOP_Y - 0.015,
+  );
+  s.lineTo(0, CASE_TOP_Y - 0.004);
+  s.closePath();
+  return setPaperGroups(
+    new THREE.ExtrudeGeometry(s, {
+      depth: FLAP_T,
+      steps: 1,
+      bevelEnabled: false,
+      curveSegments: 6,
+    }),
+  );
 }
 
 /**
@@ -142,35 +205,59 @@ function makeTabGeometry(): THREE.BufferGeometry {
  * di gioco (dentro <Scatolina>, trascinabile) sia la vista di debug (?debug=box).
  */
 export function ScatolinaMesh() {
-  const cardboard = useMemo(
+  const [frontImg, underImg] = useTexture([FRONT_URL, UNDER_URL], (loaded) => {
+    for (const tex of Array.isArray(loaded) ? loaded : [loaded]) {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+    }
+  });
+
+  // Cartoncino blu navy dei lati senza stampa (in tinta con le foto).
+  const navy = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#f3efe6", // avorio caldo (tema "cornice avorio")
+        color: "#252c4e",
         roughness: 0.85,
         metalness: 0,
         side: THREE.DoubleSide,
       }),
     [],
   );
+  const grain = useMemo(() => makePaperGrain(), []);
+  useEffect(() => () => grain.dispose(), [grain]);
+  const lidGrain = useMemo(() => makePaperGrain(true), []);
+  useEffect(() => () => lidGrain.dispose(), [lidGrain]);
+
+  // La mezzaluna deve distinguersi dalle carte anche nella vista di gioco:
+  // fibra più larga e contrastata, tono caldo e micro-rilievo più leggibile.
+  const lidPaper = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#eee7d9",
+        map: lidGrain,
+        bumpMap: lidGrain,
+        bumpScale: 0.0012,
+        roughness: 0.98,
+        metalness: 0,
+      }),
+    [lidGrain],
+  );
+  useEffect(() => () => lidPaper.dispose(), [lidPaper]);
+
+  // Interno del cartone (copertura ribaltata e linguette: si vede il retro).
   const paper = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#efe9dd",
-        roughness: 0.9,
+        color: "#f6f3ed",
+        map: grain,
+        bumpMap: grain,
+        bumpScale: 0.00035,
+        roughness: 0.94,
         metalness: 0,
-        side: THREE.DoubleSide,
       }),
-    [],
+    [grain],
   );
-
-  // Texture del fronte scatola sul pannello superiore (notch incluso: l'immagine
-  // si interrompe sul taglio perché lì non c'è geometria).
-  const frontImg = useTexture(FRONT_URL, (t) => {
-    const tex = Array.isArray(t) ? t[0] : t;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-  });
-  const panel = useMemo(
+  const cover = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
         map: frontImg,
@@ -180,6 +267,16 @@ export function ScatolinaMesh() {
       }),
     [frontImg],
   );
+  // Parete +Z: stampa del fondo solo sulla faccia rivolta alla camera.
+  // Ordine facce di boxGeometry: +X, -X, +Y, -Y, +Z, -Z.
+  const frontWallMats = useMemo(() => {
+    const under = new THREE.MeshStandardMaterial({
+      map: underImg,
+      roughness: 0.85,
+      metalness: 0,
+    });
+    return [navy, navy, paper, navy, under, paper];
+  }, [underImg, navy, paper]);
 
   const topPanel = useMemo(() => makeTopPanelGeometry(), []);
   const lid = useMemo(() => makeLidGeometry(), []);
@@ -188,36 +285,36 @@ export function ScatolinaMesh() {
   return (
     <group>
       {/* Fondo dell'astuccio (sotto il mazzo). */}
-      <mesh position={[0, -BASE_T / 2, 0]} material={cardboard}>
+      <mesh position={[0, -BASE_T / 2, 0]} material={navy}>
         <boxGeometry args={[BOX_W, BASE_T, BOX_D]} />
       </mesh>
 
       {/* Pareti lunghe (sinistra/destra) → spessore visibile dell'astuccio. */}
       <mesh
-        position={[-(HALF_X - WALL_T / 2), CASE_TOP_Y / 2, 0]}
-        material={cardboard}
+        position={[-(HALF_X - WALL_T / 2), CASE_TOP_Y / 2, OPENING_LEN / 2]}
+        material={[paper, navy, paper, paper, navy, paper]}
       >
-        <boxGeometry args={[WALL_T, CASE_TOP_Y, BOX_D]} />
+        <boxGeometry args={[WALL_T, CASE_TOP_Y, COVER_LEN]} />
       </mesh>
       <mesh
-        position={[HALF_X - WALL_T / 2, CASE_TOP_Y / 2, 0]}
-        material={cardboard}
+        position={[HALF_X - WALL_T / 2, CASE_TOP_Y / 2, OPENING_LEN / 2]}
+        material={[navy, paper, paper, paper, navy, paper]}
       >
-        <boxGeometry args={[WALL_T, CASE_TOP_Y, BOX_D]} />
+        <boxGeometry args={[WALL_T, CASE_TOP_Y, COVER_LEN]} />
       </mesh>
 
-      {/* Parete chiusa (lato +Z, vicino alla camera). */}
+      {/* Parete chiusa (+Z, verso la camera): fondo col codice a barre. */}
       <mesh
         position={[0, CASE_TOP_Y / 2, HALF_Z - WALL_T / 2]}
-        material={cardboard}
+        material={frontWallMats}
       >
         <boxGeometry args={[BOX_W, CASE_TOP_Y, WALL_T]} />
       </mesh>
 
-      {/* Pannello superiore: fronte scatola (immagine), intaglio del notch. */}
+      {/* Pannello superiore: copertina integra, unico ritaglio il notch. */}
       <mesh
         geometry={topPanel}
-        material={panel}
+        material={[cover, paper, paper]}
         position={[0, CASE_TOP_Y, HALF_Z]}
         rotation={[-Math.PI / 2, 0, 0]}
       />
@@ -225,23 +322,23 @@ export function ScatolinaMesh() {
       {/* Copertura ad arco incernierata sul retro e adagiata sul feltro. */}
       <mesh
         geometry={lid}
-        material={paper}
+        material={[lidPaper, navy, paper]}
         position={[0, LID_HINGE_Y, -HALF_Z]}
         rotation={[-Math.PI / 2 + LID_TILT, 0, 0]}
       />
 
-      {/* Linguette sottili all'apertura, aperte a ~45° verso l'esterno. */}
+      {/* Lembi aperti verso l'esterno, blu fuori e cartoncino bianco dentro. */}
       <mesh
         geometry={tab}
-        material={paper}
-        position={[-(HALF_X - WALL_T / 2), CASE_TOP_Y, TAB_Z]}
-        rotation={[-Math.PI / 2 + TAB_LIFT, TAB_SPLAY, 0]}
+        material={[paper, navy, paper]}
+        position={[-(HALF_X - WALL_T / 2), 0, TAB_Z]}
+        rotation={[0, Math.PI / 2 + TAB_SPLAY, 0]}
       />
       <mesh
         geometry={tab}
-        material={paper}
-        position={[HALF_X - WALL_T / 2, CASE_TOP_Y, TAB_Z]}
-        rotation={[-Math.PI / 2 + TAB_LIFT, -TAB_SPLAY, 0]}
+        material={[navy, paper, paper]}
+        position={[HALF_X - WALL_T / 2, 0, TAB_Z]}
+        rotation={[0, Math.PI / 2 - TAB_SPLAY, 0]}
       />
     </group>
   );
