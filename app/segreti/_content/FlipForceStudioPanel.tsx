@@ -454,6 +454,9 @@ function TestBench() {
   // pagina non HTTPS — i sensori richiedono un contesto sicuro).
   const [silent, setSilent] = useState(false);
   const engineRef = useRef<FlipForceEngine | null>(null);
+  // Avvio in corso (prompt permessi iOS aperto): blocca il secondo tap.
+  const [starting, setStarting] = useState(false);
+  const startingRef = useRef(false);
   const snapRef = useRef<EngineSnapshot | null>(null);
   const logId = useRef(0);
   const tuning = useFlipForceStudio((s) => s.tuning);
@@ -485,9 +488,18 @@ function TestBench() {
   useEffect(() => stop, []);
 
   const start = async () => {
+    if (startingRef.current || engineRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
     setSilent(false);
     snapRef.current = null;
-    const perm = await requestMotionPermission();
+    let perm: MotionPermission;
+    try {
+      perm = await requestMotionPermission();
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
+    }
     setPermission(perm);
     if (perm === "denied" || perm === "unsupported") return;
     const engine = new FlipForceEngine(
@@ -537,7 +549,12 @@ function TestBench() {
       <p className="text-ivory-50/70">{t.intro}</p>
 
       {!running ? (
-        <Button onClick={start} className="self-start">
+        <Button
+          onClick={start}
+          disabled={starting}
+          aria-busy={starting}
+          className="self-start"
+        >
           {t.start}
         </Button>
       ) : (

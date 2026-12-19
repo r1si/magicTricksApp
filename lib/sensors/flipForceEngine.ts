@@ -131,6 +131,14 @@ export class FlipForceEngine {
   private gRef: Vec3 | null = null;
   private latched: FlipResult | null = null;
   private touchActive = false;
+  /**
+   * Segno di g.z del primo campione "schermo circa parallelo al tavolo" visto
+   * in ARMED. All'armo il mago sta guardando lo schermo, quindi è il segno di
+   * "faccia in su" su questa piattaforma (Android e iOS lo hanno opposto).
+   * La calibrazione FACE_DOWN accetta solo il segno opposto: un telefono
+   * fermo a schermo in su non viene mai scambiato per "a faccia in giù".
+   */
+  private upSign: number | null = null;
 
   /** Finestra di quiete: campioni filtrati recenti, per la varianza (§3.3). */
   private window: MotionSample[] = [];
@@ -167,6 +175,7 @@ export class FlipForceEngine {
     this.g = null;
     this.gRef = null;
     this.latched = null;
+    this.upSign = null;
     this.window = [];
     this.faceDownSince = null;
     this.faceUpSince = null;
@@ -268,13 +277,20 @@ export class FlipForceEngine {
   /**
    * ARMED → FACE_DOWN: modulo ≈ g (non accelera), asse Z dominante (schermo
    * parallelo al tavolo, qualunque sia il segno della piattaforma) e fermo per
-   * faceDownMs continuativi. Al passaggio calibra gRef sul valore corrente:
+   * faceDownMs continuativi, con lo schermo girato rispetto a come era
+   * all'armo (vedi upSign). Al passaggio calibra gRef sul valore corrente:
    * tutto il resto si misura come deviazione da questo riferimento (§3.1).
    */
   private checkFaceDown(t: number) {
     const g = this.g!;
     const mag = magnitude(g);
+    const zSign = Math.sign(g.z);
+    if (this.upSign === null && Math.abs(g.z) > 0.5 * mag && zSign !== 0) {
+      this.upSign = zSign;
+    }
     const flat =
+      this.upSign !== null &&
+      zSign === -this.upSign &&
       Math.abs(mag - G) < this.config.gravityTol &&
       Math.abs(g.z) > 0.9 * mag &&
       this.isStill(this.config.stillWindowMs);

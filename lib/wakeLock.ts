@@ -31,7 +31,18 @@ export class WakeLockHolder {
   private async acquireSentinel() {
     if (!("wakeLock" in navigator)) return;
     try {
-      this.sentinel = await navigator.wakeLock.request("screen");
+      const sentinel = await navigator.wakeLock.request("screen");
+      // release() può essere arrivato mentre la richiesta era in volo: il lock
+      // appena ottenuto non deve sopravvivere al gioco.
+      if (!this.held) {
+        void sentinel.release().catch(() => {});
+        return;
+      }
+      // Due richieste sovrapposte (acquire + visibilitychange): ne resta una.
+      if (this.sentinel && this.sentinel !== sentinel) {
+        void this.sentinel.release().catch(() => {});
+      }
+      this.sentinel = sentinel;
     } catch {
       // Negato (risparmio energetico, background): riproverà al prossimo
       // visibilitychange. Nessun errore in scena.

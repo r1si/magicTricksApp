@@ -45,13 +45,17 @@ export function OutCanvas({
       });
     };
 
+    // Istante (virtuale) fin qui disegnato: il resize ridisegna lo stesso
+    // punto del replay, mai il disegno completo in anticipo.
+    let current = animate ? 0 : Infinity;
     let raf = 0;
     if (animate) {
       const start = performance.now();
       const scale = out.durationMs / replayMs;
       const tick = (t: number) => {
         const virtual = (t - start) * scale;
-        drawAt(virtual);
+        current = virtual < out.durationMs ? virtual : Infinity;
+        drawAt(current);
         if (virtual < out.durationMs) raf = requestAnimationFrame(tick);
       };
       raf = requestAnimationFrame(tick);
@@ -59,8 +63,8 @@ export function OutCanvas({
       drawAt(Infinity);
     }
 
-    // Su resize il disegno completo viene ridisegnato alle nuove dimensioni.
-    const observer = new ResizeObserver(() => drawAt(Infinity));
+    // Su resize si ridisegna alle nuove dimensioni, allo stesso istante.
+    const observer = new ResizeObserver(() => drawAt(current));
     observer.observe(canvas);
     return () => {
       cancelAnimationFrame(raf);

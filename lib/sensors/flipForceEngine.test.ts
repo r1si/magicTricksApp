@@ -101,9 +101,32 @@ const FACE_DOWN = { x: 0, y: 0, z: G };
 const FACE_UP = { x: 0, y: 0, z: -G };
 
 describe("FlipForceEngine", () => {
-  it("posato e fermo ≥800ms → FACE_DOWN (calibrazione gRef)", () => {
+  it("girato e fermo ≥800ms → FACE_DOWN (calibrazione gRef)", () => {
     const h = makeHarness();
-    h.hold(FACE_DOWN, 1200);
+    h.hold(FACE_UP, 200);
+    h.hold(FACE_DOWN, 2000);
+    expect(h.engine.getState()).toBe("FACE_DOWN");
+  });
+
+  it("fermo a schermo in su NON calibra FACE_DOWN (niente reveal a faccia in giù)", () => {
+    const h = makeHarness();
+    h.hold(FACE_UP, 1500);
+    expect(h.engine.getState()).toBe("ARMED");
+    // Girarlo sul tavolo è la posa, non il sollevamento.
+    h.ramp(FACE_UP, FACE_DOWN, 300);
+    h.hold(FACE_DOWN, 2000);
+    expect(h.engine.getState()).toBe("FACE_DOWN");
+    expect(h.reveals).toEqual([]);
+  });
+
+  it("segno di piattaforma opposto: stessa logica con z invertito", () => {
+    const h = makeHarness();
+    const up = { x: 0, y: 0, z: G };
+    const down = { x: 0, y: 0, z: -G };
+    h.hold(up, 1500);
+    expect(h.engine.getState()).toBe("ARMED");
+    h.ramp(up, down, 300);
+    h.hold(down, 2000);
     expect(h.engine.getState()).toBe("FACE_DOWN");
   });
 
@@ -118,7 +141,8 @@ describe("FlipForceEngine", () => {
 
   it("flip verso destra → latch RIGHT e reveal a faccia in su", () => {
     const h = makeHarness();
-    h.hold(FACE_DOWN, 1200);
+    h.hold(FACE_UP, 200);
+    h.hold(FACE_DOWN, 2000);
     // Si stacca il bordo: la gravità scivola verso +X oltre la soglia di 15°.
     h.ramp(FACE_DOWN, { x: 5, y: 0.3, z: 8.4 }, 250);
     expect(h.engine.getState()).toBe("LIFTING");
@@ -131,7 +155,8 @@ describe("FlipForceEngine", () => {
 
   it("assi invertiti: lo stesso gesto latcha LEFT", () => {
     const h = makeHarness({ invertX: true });
-    h.hold(FACE_DOWN, 1200);
+    h.hold(FACE_UP, 200);
+    h.hold(FACE_DOWN, 2000);
     h.ramp(FACE_DOWN, { x: 5, y: 0.3, z: 8.4 }, 250);
     h.ramp({ x: 5, y: 0.3, z: 8.4 }, FACE_UP, 300);
     h.hold(FACE_UP, 800);
@@ -140,7 +165,8 @@ describe("FlipForceEngine", () => {
 
   it("sollevamento diagonale persistente → direzione null (out di default)", () => {
     const h = makeHarness();
-    h.hold(FACE_DOWN, 1200);
+    h.hold(FACE_UP, 200);
+    h.hold(FACE_DOWN, 2000);
     h.ramp(FACE_DOWN, { x: 4, y: 4, z: 8 }, 250);
     h.ramp({ x: 4, y: 4, z: 8 }, FACE_UP, 300);
     h.hold(FACE_UP, 800);
@@ -149,7 +175,8 @@ describe("FlipForceEngine", () => {
 
   it("tocco attivo al latch → touch:true (set B)", () => {
     const h = makeHarness();
-    h.hold(FACE_DOWN, 1200);
+    h.hold(FACE_UP, 200);
+    h.hold(FACE_DOWN, 2000);
     h.engine.setTouchActive(true);
     h.ramp(FACE_DOWN, { x: 0.3, y: -5, z: 8.4 }, 250);
     h.engine.setTouchActive(false); // dopo il latch: non cambia nulla
@@ -160,7 +187,8 @@ describe("FlipForceEngine", () => {
 
   it("ripensamento (posa–solleva–riposa): si ri-arma pulito e rilatcha", () => {
     const h = makeHarness();
-    h.hold(FACE_DOWN, 1200);
+    h.hold(FACE_UP, 200);
+    h.hold(FACE_DOWN, 2000);
     // Primo accenno di sollevamento a destra...
     h.ramp(FACE_DOWN, { x: 5, y: 0.3, z: 8.4 }, 250);
     expect(h.engine.getState()).toBe("LIFTING");
@@ -177,7 +205,8 @@ describe("FlipForceEngine", () => {
 
   it("reset() riporta in ARMED e azzera il latch", () => {
     const h = makeHarness();
-    h.hold(FACE_DOWN, 1200);
+    h.hold(FACE_UP, 200);
+    h.hold(FACE_DOWN, 2000);
     h.ramp(FACE_DOWN, { x: 5, y: 0.3, z: 8.4 }, 250);
     h.engine.reset();
     expect(h.engine.getState()).toBe("ARMED");

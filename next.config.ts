@@ -11,7 +11,12 @@ const nextConfig: NextConfig = {
   // Mobile: export statico (nessun server Node, solo HTML/JS/CSS in `out/`).
   output: isMobileBuild ? "export" : "standalone",
   // L'export statico non ha il server di ottimizzazione immagini di Next.
-  ...(isMobileBuild ? { images: { unoptimized: true } } : {}),
+  // `trailingSlash` esporta ogni route come `<route>/index.html`: il server
+  // locale di Capacitor la trova anche su reload/deep link di route annidate
+  // (es. /segreti/la-predizione) invece di ricadere su index.html della Home.
+  ...(isMobileBuild
+    ? { images: { unoptimized: true }, trailingSlash: true }
+    : {}),
   // Permette al dev server di servire gli asset /_next/* quando l'app è esposta
   // con hostname diverso da localhost. Solo in sviluppo.
   //   - ngrok: tunnel per il web
